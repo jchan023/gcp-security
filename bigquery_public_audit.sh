@@ -31,11 +31,18 @@ fi
 FOUND=false
 
 for project in $AUDIT_PROJECTS; do
-  DATASETS=$(bq --headless ls --project_id="$project" --format=json 2>"$ERR" | \
-    grep -v '^WARNING:' | jq -r '.[].datasetReference.datasetId' 2>>"$ERR")
+  # Capture bq's stdout first: when the BigQuery API is disabled (e.g. on
+  # Google-managed sys-* projects) bq prints the error to STDOUT, which would
+  # otherwise reach jq and be reported as a skipped check. A project with the
+  # API disabled has no datasets, so move on quietly.
+  BQ_OUT=$(bq --headless ls --project_id="$project" --format=json 2>"$ERR" | grep -v '^WARNING:')
+  if printf '%s\n' "$BQ_OUT" "$(cat "$ERR")" | grep -qiE 'has not been used|SERVICE_DISABLED|or it is disabled'; then
+    continue
+  fi
+  DATASETS=$(printf '%s\n' "$BQ_OUT" | jq -r '.[].datasetReference.datasetId' 2>>"$ERR")
   # An empty project (no datasets) makes bq print "[]"/nothing; only a real
   # bq error (stderr output other than the benign scopes warning) is a skip.
-  if grep -qiE 'error|denied|not found|forbidden' "$ERR" && ! grep -qiE 'SERVICE_DISABLED|has not been used|not enabled' "$ERR"; then
+  if grep -qiE 'error|denied|not found|forbidden' "$ERR"; then
     skip_check "$project" "list BigQuery datasets"
   fi
 
