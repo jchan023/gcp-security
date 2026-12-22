@@ -21,6 +21,14 @@ activity across every project in an org. Mostly loops.
 | [`gcs_public_objects_audit.sh`](gcs_public_objects_audit.sh) | Flags **GCS exposure below the IAM-binding level**: buckets without Public Access Prevention enforced, buckets still using fine-grained (non-uniform) access, and individual public object ACLs on those buckets. |
 | [`bigquery_public_audit.sh`](bigquery_public_audit.sh) | Flags **BigQuery datasets** shared with `allUsers`/`allAuthenticatedUsers` — dataset-level sharing that project IAM checks don't see. |
 | [`org_policy_audit.sh`](org_policy_audit.sh) | Flags projects where key **boolean org policy constraints** (SA key creation/upload, OS Login, Shielded VM, serial port access, uniform bucket access, default SA auto-grants) aren't enforced — catches project-level exceptions that silently override an org/folder-level policy. |
+| [`gke_hardening_audit.sh`](gke_hardening_audit.sh) | Flags **GKE clusters and node pools** that miss hardening settings: alpha features, Binary Authorization, dashboard, Alias IPs, client certificates, legacy ABAC, intranode visibility, logging/monitoring, network policy, private endpoint/nodes, shielded nodes, authorized networks, default service account, metadata server, auto-repair/upgrade, legacy metadata endpoints, COS image, integrity monitoring and secure boot. |
+| [`backup_resilience_audit.sh`](backup_resilience_audit.sh) | Flags **single-region buckets**, buckets with neither versioning nor a retention policy, and **Cloud SQL** instances with backups off or no redundancy. `SKIP_BUCKET_REGEX` skips buckets by name. |
+| [`compute_hygiene_audit.sh`](compute_hygiene_audit.sh) | Flags **VMs missing required labels** (`REQUIRED_LABELS`, GKE nodes skipped unless `INCLUDE_GKE_NODES=true`) and non-GKE **managed instance groups without autoscaling**. |
+| [`lb_tls_audit.sh`](lb_tls_audit.sh) | Flags **HTTPS load balancers** with no SSL policy or one that allows TLS older than 1.2. |
+| [`monitoring_alert_audit.sh`](monitoring_alert_audit.sh) | Flags projects with VMs, Cloud SQL, Pub/Sub subscriptions, Firestore or Datastore but **no Cloud Monitoring alert policy** on the matching metric. |
+| [`log_sink_audit.sh`](log_sink_audit.sh) | Flags **log sinks** that send logs outside the org, to a public bucket or topic, or to a log bucket kept fewer than `MIN_SINK_RETENTION_DAYS` (default 365). |
+
+[`compliance/control-mapping.md`](compliance/control-mapping.md) maps every Vanta GCP test to the script that gives evidence for it.
 
 ### Activity audits (behavior over a time window)
 
@@ -43,7 +51,7 @@ the whole org.
 | --- | --- |
 | [`scc_findings_audit.sh`](scc_findings_audit.sh) | Pulls `ACTIVE` findings (default `CRITICAL`/`HIGH` severity, override with `MIN_SEVERITIES`) from **Security Command Center** for every org the active identity can see. SCC Standard tier is free and covers misconfiguration/vulnerability detection (Security Health Analytics, Anomaly Detection, Artifact Registry scanning) that complements, not overlaps, the audit-log-based scripts above — Standard tier has no active-threat detection (that's Premium/Enterprise only). |
 
-All twelve loop through every project (or, for `scc_findings_audit.sh`, every
+All of the audit scripts loop through every project (or, for `scc_findings_audit.sh`, every
 org) in whatever org/folder the active `gcloud` identity can see, and are
 strictly read-only.
 
@@ -58,6 +66,7 @@ strictly read-only.
   - `iam.serviceAccounts.list` / `iam.serviceAccountKeys.list`, for `sa_key_age_audit.sh`
   - `resourcemanager.projects.getIamPolicy` and `storage.buckets.{list,getIamPolicy}`, for `public_access_audit.sh`
   - `resourcemanager.projects.getIamPolicy`, for `privileged_roles_audit.sh` and `project_access.sh`
+  - `container.clusters.list`, for `gke_hardening_audit.sh`; `cloudsql.instances.list`, for `backup_resilience_audit.sh`; `compute.instances.list`, `compute.instanceGroupManagers.list`, `compute.targetHttpsProxies.list` and `compute.sslPolicies.list`, for `compute_hygiene_audit.sh` and `lb_tls_audit.sh`; `monitoring.alertPolicies.list`, `pubsub.subscriptions.list` and `datastore.databases.list`, for `monitoring_alert_audit.sh`; `logging.sinks.list`, `logging.buckets.get` and bucket/topic `getIamPolicy`, for `log_sink_audit.sh`. `roles/viewer` covers most of these; `roles/monitoring.viewer` covers the alert policies.
   - `logging.logEntries.list`, for `audit_log_review.sh` and `privilege_escalation_audit.sh` (Admin Activity logs — always-on, no extra logging config needed)
   - `compute.firewalls.list`, for `firewall_public_audit.sh`
   - `storage.buckets.get` and `storage.objects.{list,get}`, for `gcs_public_objects_audit.sh` (object ACL visibility needs legacy bucket/object reader access, not just the Storage Object Viewer role - and `roles/storage.legacyBucketReader`/`legacyObjectReader` can only be bound at the project or bucket level, not the org, so the object-ACL check in this script is a blind spot for an org-wide auditor SA unless granted per-project)
