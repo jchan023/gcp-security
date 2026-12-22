@@ -124,6 +124,12 @@ jobs:
           ./bigquery_public_audit.sh     > findings/bigquery_public.txt
           ./org_policy_audit.sh          > findings/org_policy_drift.txt
           ./scc_findings_audit.sh        > findings/scc_findings.txt
+          ./gke_hardening_audit.sh       > findings/gke_hardening.txt
+          ./backup_resilience_audit.sh   > findings/backup_resilience.txt
+          ./compute_hygiene_audit.sh     > findings/compute_hygiene.txt
+          ./lb_tls_audit.sh              > findings/lb_tls.txt
+          ./monitoring_alert_audit.sh    > findings/monitoring_alerts.txt
+          ./log_sink_audit.sh            > findings/log_sinks.txt
 
       # Findings are never printed to the log above. In a private repo it is
       # safe to show them there; in a public one they are only in the email.
