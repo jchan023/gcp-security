@@ -21,7 +21,7 @@ FOUND=false
 MIN_SINK_RETENTION_DAYS="${MIN_SINK_RETENTION_DAYS:-365}"
 
 in_org() { # project id or number
-  echo "$ALL_PROJECT_IDS $ALL_PROJECT_NUMBERS" | tr ' ' '\n' | grep -qxF "$1"
+  grep -qxF "$1" <<< "$(echo "$ALL_PROJECT_IDS $ALL_PROJECT_NUMBERS" | tr ' ' '\n')"
 }
 
 check_sink() { # scope label, sink "name<TAB>destination"
@@ -46,11 +46,13 @@ check_sink() { # scope label, sink "name<TAB>destination"
 
   case "$kind" in
     bucket)
-      if gcloud storage buckets get-iam-policy "gs://$res" --format=json 2>/dev/null | grep -qE '"allUsers"|"allAuthenticatedUsers"'; then
+      POL=$(gcloud storage buckets get-iam-policy "gs://$res" --format=json 2>/dev/null)
+      if grep -qE '"allUsers"|"allAuthenticatedUsers"' <<< "$POL"; then
         echo "$scope: sink $name destination bucket gs://$res is publicly accessible"; FOUND=true
       fi ;;
     topic)
-      if gcloud pubsub topics get-iam-policy "${res#*/topics/}" --project="$proj" --format=json 2>/dev/null | grep -qE '"allUsers"|"allAuthenticatedUsers"'; then
+      POL=$(gcloud pubsub topics get-iam-policy "${res#*/topics/}" --project="$proj" --format=json 2>/dev/null)
+      if grep -qE '"allUsers"|"allAuthenticatedUsers"' <<< "$POL"; then
         echo "$scope: sink $name destination topic $res is publicly accessible"; FOUND=true
       fi ;;
     logbucket)

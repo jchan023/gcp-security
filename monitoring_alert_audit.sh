@@ -22,7 +22,9 @@ source "$(dirname "$0")/lib_audit.sh"
 FOUND=false
 
 # has_metric <policies-json> <substring of a metric type>
-has_metric() { echo "$1" | grep -qF "$2"; }
+# Here-string, not "echo | grep -q": under pipefail grep -q exits on the first
+# match, echo gets SIGPIPE, and the pipeline would wrongly report no match.
+has_metric() { grep -qF "$2" <<< "$1"; }
 
 report_missing() { # project, resource label, metric label
   echo "$1: no alert policy for $3 ($2)"
